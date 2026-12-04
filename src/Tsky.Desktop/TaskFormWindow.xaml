@@ -46,6 +46,45 @@
             </Setter>
         </Style>
 
+        <Style x:Key="FormPopoutButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="{DynamicResource MenuButtonBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Content" Value="↗" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource MenuButtonHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource MenuButtonPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource MenuButtonPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="DialogButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
@@ -366,11 +405,121 @@
 
                     <TextBlock Grid.Row="7" Grid.Column="0" Margin="0,0,12,10" VerticalAlignment="Center" Text="Command Line" />
                     <TextBox x:Name="CommandLineTextBox" Grid.Row="7" Grid.Column="1" Margin="0,0,8,10" Height="32" />
-                    <Button Grid.Row="7" Grid.Column="2" Width="34" Height="32" Margin="0,0,0,10" Content="…" Style="{StaticResource FormEllipsisButtonStyle}" Click="BrowseCommandButton_Click" />
+                    <StackPanel Grid.Row="7" Grid.Column="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Width="34" Height="32" Margin="0,0,4,0" Content="…" Style="{StaticResource FormEllipsisButtonStyle}" Click="BrowseCommandButton_Click" />
+                        <ToggleButton x:Name="CommandLinePopoutToggleButton"
+                                      Style="{StaticResource FormPopoutButtonStyle}"
+                                      Checked="CommandLinePopoutToggleButton_Checked"
+                                      Unchecked="CommandLinePopoutToggleButton_Unchecked" />
+                    </StackPanel>
+                    <Popup x:Name="CommandLinePopoutEditorPopup"
+                           PlacementTarget="{Binding ElementName=CommandLinePopoutToggleButton}"
+                           Placement="Left"
+                           HorizontalOffset="-6"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           PopupAnimation="Fade"
+                           Closed="FieldEditorPopup_Closed">
+                        <Border Background="{DynamicResource PanelBackgroundBrush}"
+                                BorderThickness="0"
+                                CornerRadius="10"
+                                Padding="8"
+                                Opacity="0.98">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.22" Color="#FF000000" />
+                            </Border.Effect>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="10" />
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="CommandLinePopoutEditorTextBox"
+                                         Grid.Row="0"
+                                         Width="380"
+                                         Height="128"
+                                         MinWidth="260"
+                                         MinHeight="88"
+                                         AcceptsReturn="True"
+                                         AcceptsTab="True"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         TextWrapping="Wrap"
+                                         FontFamily="{DynamicResource AppMonoFontFamily}"
+                                         Background="{DynamicResource AppBackgroundBrush}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         BorderThickness="0"
+                                         Padding="8,6"
+                                         Text="{Binding ElementName=CommandLineTextBox, Path=Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Thumb Grid.Row="1"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       Width="10"
+                                       Height="10"
+                                       Cursor="SizeNWSE"
+                                       Tag="{Binding ElementName=CommandLinePopoutEditorTextBox}"
+                                       DragDelta="FieldEditorResizeThumb_DragDelta" />
+                            </Grid>
+                        </Border>
+                    </Popup>
 
                     <TextBlock Grid.Row="8" Grid.Column="0" Margin="0,0,12,10" VerticalAlignment="Center" Text="Working Directory" />
                     <TextBox x:Name="WorkingDirectoryTextBox" Grid.Row="8" Grid.Column="1" Margin="0,0,8,10" Height="32" />
-                    <Button Grid.Row="8" Grid.Column="2" Width="34" Height="32" Margin="0,0,0,10" Content="…" Style="{StaticResource FormEllipsisButtonStyle}" Click="BrowseDirectoryButton_Click" />
+                    <StackPanel Grid.Row="8" Grid.Column="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Width="34" Height="32" Margin="0,0,4,0" Content="…" Style="{StaticResource FormEllipsisButtonStyle}" Click="BrowseDirectoryButton_Click" />
+                        <ToggleButton x:Name="WorkingDirectoryPopoutToggleButton"
+                                      Style="{StaticResource FormPopoutButtonStyle}"
+                                      Checked="WorkingDirectoryPopoutToggleButton_Checked"
+                                      Unchecked="WorkingDirectoryPopoutToggleButton_Unchecked" />
+                    </StackPanel>
+                    <Popup x:Name="WorkingDirectoryPopoutEditorPopup"
+                           PlacementTarget="{Binding ElementName=WorkingDirectoryPopoutToggleButton}"
+                           Placement="Left"
+                           HorizontalOffset="-6"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           PopupAnimation="Fade"
+                           Closed="FieldEditorPopup_Closed">
+                        <Border Background="{DynamicResource PanelBackgroundBrush}"
+                                BorderThickness="0"
+                                CornerRadius="10"
+                                Padding="8"
+                                Opacity="0.98">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.22" Color="#FF000000" />
+                            </Border.Effect>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="10" />
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="WorkingDirectoryPopoutEditorTextBox"
+                                         Grid.Row="0"
+                                         Width="380"
+                                         Height="128"
+                                         MinWidth="260"
+                                         MinHeight="88"
+                                         AcceptsReturn="True"
+                                         AcceptsTab="True"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         TextWrapping="Wrap"
+                                         FontFamily="{DynamicResource AppMonoFontFamily}"
+                                         Background="{DynamicResource AppBackgroundBrush}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         BorderThickness="0"
+                                         Padding="8,6"
+                                         Text="{Binding ElementName=WorkingDirectoryTextBox, Path=Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Thumb Grid.Row="1"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       Width="10"
+                                       Height="10"
+                                       Cursor="SizeNWSE"
+                                       Tag="{Binding ElementName=WorkingDirectoryPopoutEditorTextBox}"
+                                       DragDelta="FieldEditorResizeThumb_DragDelta" />
+                            </Grid>
+                        </Border>
+                    </Popup>
 
                     <CheckBox x:Name="RequiresElevationCheckBox"
                               Grid.Row="9"

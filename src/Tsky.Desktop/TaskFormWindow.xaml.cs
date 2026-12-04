@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace tsky;
@@ -564,6 +565,61 @@ public partial class TaskFormWindow : Window
                 WorkingDirectoryTextBox.Text = directory;
             }
         }
+    }
+
+    private void CommandLinePopoutToggleButton_Checked(object sender, RoutedEventArgs e)
+    {
+        WorkingDirectoryPopoutEditorPopup.IsOpen = false;
+        CommandLinePopoutEditorPopup.IsOpen = true;
+        FocusPopoutEditor(CommandLinePopoutEditorTextBox);
+    }
+
+    private void CommandLinePopoutToggleButton_Unchecked(object sender, RoutedEventArgs e)
+    {
+        CommandLinePopoutEditorPopup.IsOpen = false;
+    }
+
+    private void WorkingDirectoryPopoutToggleButton_Checked(object sender, RoutedEventArgs e)
+    {
+        CommandLinePopoutEditorPopup.IsOpen = false;
+        WorkingDirectoryPopoutEditorPopup.IsOpen = true;
+        FocusPopoutEditor(WorkingDirectoryPopoutEditorTextBox);
+    }
+
+    private void WorkingDirectoryPopoutToggleButton_Unchecked(object sender, RoutedEventArgs e)
+    {
+        WorkingDirectoryPopoutEditorPopup.IsOpen = false;
+    }
+
+    private void FieldEditorPopup_Closed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, CommandLinePopoutEditorPopup))
+        {
+            CommandLinePopoutToggleButton.IsChecked = false;
+            return;
+        }
+
+        if (ReferenceEquals(sender, WorkingDirectoryPopoutEditorPopup))
+        {
+            WorkingDirectoryPopoutToggleButton.IsChecked = false;
+        }
+    }
+
+    private void FieldEditorResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (sender is not Thumb { Tag: TextBox editorTextBox })
+        {
+            return;
+        }
+
+        editorTextBox.Width = Math.Max(editorTextBox.MinWidth, editorTextBox.Width + e.HorizontalChange);
+        editorTextBox.Height = Math.Max(editorTextBox.MinHeight, editorTextBox.Height + e.VerticalChange);
+    }
+
+    private static void FocusPopoutEditor(TextBox textBox)
+    {
+        textBox.Focus();
+        textBox.Select(textBox.Text.Length, 0);
     }
 
     private static string QuoteIfHasSpaces(string path)

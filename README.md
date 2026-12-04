@@ -115,6 +115,7 @@ Example:
 ## UI Highlights
 
 - Ribbon actions for add/edit/enable-disable/delete/run-chain/groups/history/share/import.
+- Add/Edit task dialogs include per-field popout editors for `commandLine` and `workingDirectory` for easier long-text editing.
 - Task surface mode toggle:
   - `Graph` when task-card mode is active
   - `Task` when graph mode is active

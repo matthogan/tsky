@@ -9667,19 +9667,29 @@ public partial class MainWindow : Window
 
         if (existingIndex >= 0)
         {
-            var overwriteResult = AppMessageBox.Show(this, 
-                $"A task named '{newTask.Name}' already exists in group '{NormalizeGroupName(newTask.Group)}'. Overwrite it?",
-                "Duplicate Task Name",
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Warning);
+            var duplicateResolution = ShowDuplicateNameDialog(
+                itemType: "task",
+                itemName: newTask.Name,
+                groupName: NormalizeGroupName(newTask.Group),
+                suggestedNewName: BuildUniqueTaskCopyName(NormalizeGroupName(newTask.Group), newTask.Name),
+                title: "Duplicate Task Name");
 
-            if (overwriteResult != MessageBoxResult.OK)
+            if (duplicateResolution == DuplicateNameResolution.Cancel)
             {
                 return;
             }
 
-            _currentConfiguration.Tasks[existingIndex] = newTask;
-            selectedTaskIndex = existingIndex;
+            if (duplicateResolution == DuplicateNameResolution.Overwrite)
+            {
+                _currentConfiguration.Tasks[existingIndex] = newTask;
+                selectedTaskIndex = existingIndex;
+            }
+            else
+            {
+                newTask.Name = BuildUniqueTaskCopyName(NormalizeGroupName(newTask.Group), newTask.Name);
+                _currentConfiguration.Tasks.Add(newTask);
+                selectedTaskIndex = _currentConfiguration.Tasks.Count - 1;
+            }
         }
         else
         {
@@ -9731,20 +9741,29 @@ public partial class MainWindow : Window
 
         if (existingIndex >= 0)
         {
-            var overwriteResult = AppMessageBox.Show(
-                this,
-                $"A template named '{newTemplate.Name}' already exists in group '{NormalizeGroupName(newTemplate.Group)}'. Overwrite it?",
-                "Duplicate Template Name",
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Warning);
+            var duplicateResolution = ShowDuplicateNameDialog(
+                itemType: "template",
+                itemName: newTemplate.Name,
+                groupName: NormalizeGroupName(newTemplate.Group),
+                suggestedNewName: BuildUniqueTaskCopyNameForTemplates(newTemplate.Name),
+                title: "Duplicate Template Name");
 
-            if (overwriteResult != MessageBoxResult.OK)
+            if (duplicateResolution == DuplicateNameResolution.Cancel)
             {
                 return;
             }
 
-            _templateConfiguration.Tasks[existingIndex] = newTemplate;
-            _selectedTemplateTaskIndex = existingIndex;
+            if (duplicateResolution == DuplicateNameResolution.Overwrite)
+            {
+                _templateConfiguration.Tasks[existingIndex] = newTemplate;
+                _selectedTemplateTaskIndex = existingIndex;
+            }
+            else
+            {
+                newTemplate.Name = BuildUniqueTaskCopyNameForTemplates(newTemplate.Name);
+                _templateConfiguration.Tasks.Add(newTemplate);
+                _selectedTemplateTaskIndex = _templateConfiguration.Tasks.Count - 1;
+            }
         }
         else
         {
@@ -11702,13 +11721,19 @@ public partial class MainWindow : Window
 
         if (existingIndex >= 0)
         {
-            var overwriteResult = AppMessageBox.Show(this,
-                $"A task named '{pastedTask.Name}' already exists in group '{targetGroup}'. Overwrite it?",
-                "Duplicate Task Name",
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Warning);
+            var duplicateResolution = ShowDuplicateNameDialog(
+                itemType: "task",
+                itemName: pastedTask.Name,
+                groupName: targetGroup,
+                suggestedNewName: BuildUniqueTaskCopyName(targetGroup, pastedTask.Name),
+                title: "Duplicate Task Name");
 
-            if (overwriteResult == MessageBoxResult.OK)
+            if (duplicateResolution == DuplicateNameResolution.Cancel)
+            {
+                return false;
+            }
+
+            if (duplicateResolution == DuplicateNameResolution.Overwrite)
             {
                 _currentConfiguration.Tasks[existingIndex] = pastedTask;
                 _selectedTaskIndex = existingIndex;
@@ -11757,14 +11782,19 @@ public partial class MainWindow : Window
 
         if (existingIndex >= 0)
         {
-            var overwriteResult = AppMessageBox.Show(
-                this,
-                $"A template named '{pastedTemplate.Name}' already exists in group '{NormalizeGroupName(pastedTemplate.Group)}'. Overwrite it?",
-                "Duplicate Template Name",
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Warning);
+            var duplicateResolution = ShowDuplicateNameDialog(
+                itemType: "template",
+                itemName: pastedTemplate.Name,
+                groupName: NormalizeGroupName(pastedTemplate.Group),
+                suggestedNewName: BuildUniqueTaskCopyNameForTemplates(pastedTemplate.Name),
+                title: "Duplicate Template Name");
 
-            if (overwriteResult == MessageBoxResult.OK)
+            if (duplicateResolution == DuplicateNameResolution.Cancel)
+            {
+                return false;
+            }
+
+            if (duplicateResolution == DuplicateNameResolution.Overwrite)
             {
                 _templateConfiguration.Tasks[existingIndex] = pastedTemplate;
                 _selectedTemplateTaskIndex = existingIndex;
@@ -11784,6 +11814,40 @@ public partial class MainWindow : Window
 
         SaveTemplatesAndRefresh("Task Templates", "Template save", pastedTemplate.Name);
         return true;
+    }
+
+    private DuplicateNameResolution ShowDuplicateNameDialog(
+        string itemType,
+        string itemName,
+        string groupName,
+        string suggestedNewName,
+        string title)
+    {
+        var result = AppMessageBox.Show(
+            this,
+            $"A {itemType} named '{itemName}' already exists in group '{groupName}'.\n\nChoose OK to overwrite it, New to create '{suggestedNewName}', or Cancel to keep everything unchanged.",
+            title,
+            [
+                new AppMessageBox.ButtonOption("Cancel", MessageBoxResult.Cancel, IsCancel: true),
+                new AppMessageBox.ButtonOption("New", MessageBoxResult.No),
+                new AppMessageBox.ButtonOption("OK", MessageBoxResult.OK, IsDefault: true)
+            ],
+            MessageBoxImage.Warning,
+            escapeResult: MessageBoxResult.Cancel);
+
+        return result switch
+        {
+            MessageBoxResult.OK => DuplicateNameResolution.Overwrite,
+            MessageBoxResult.No => DuplicateNameResolution.CreateNew,
+            _ => DuplicateNameResolution.Cancel
+        };
+    }
+
+    private enum DuplicateNameResolution
+    {
+        Overwrite,
+        CreateNew,
+        Cancel
     }
 
     private string BuildUniqueTaskCopyNameForTemplates(string originalName)

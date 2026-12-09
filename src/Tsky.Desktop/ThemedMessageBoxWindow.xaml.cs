@@ -7,6 +7,8 @@ namespace tsky;
 
 public partial class ThemedMessageBoxWindow : Window
 {
+    private readonly MessageBoxResult _escapeResult;
+
     public MessageBoxResult Result { get; private set; } = MessageBoxResult.None;
 
     public ThemedMessageBoxWindow(
@@ -23,6 +25,7 @@ public partial class ThemedMessageBoxWindow : Window
 
         ApplyIcon(icon);
         BuildButtons(button, defaultResult);
+        _escapeResult = GetFallbackResult(button);
 
         SourceInitialized += (_, _) => WindowThemeManager.ApplyTitleBarTheme(this, App.IsDarkThemeEnabled());
         App.ThemeChanged += OnThemeChanged;
@@ -32,16 +35,37 @@ public partial class ThemedMessageBoxWindow : Window
         {
             if (e.Key == Key.Escape)
             {
-                var fallback = button switch
-                {
-                    MessageBoxButton.OK => MessageBoxResult.OK,
-                    MessageBoxButton.OKCancel => MessageBoxResult.Cancel,
-                    MessageBoxButton.YesNo => MessageBoxResult.No,
-                    MessageBoxButton.YesNoCancel => MessageBoxResult.Cancel,
-                    _ => MessageBoxResult.None
-                };
+                CloseWithResult(_escapeResult);
+                e.Handled = true;
+            }
+        };
+    }
 
-                CloseWithResult(fallback);
+    public ThemedMessageBoxWindow(
+        string message,
+        string caption,
+        IReadOnlyList<AppMessageBox.ButtonOption> options,
+        MessageBoxImage icon,
+        MessageBoxResult escapeResult)
+    {
+        InitializeComponent();
+
+        Title = string.IsNullOrWhiteSpace(caption) ? "tsky" : caption;
+        MessageTextBlock.Text = message ?? string.Empty;
+
+        ApplyIcon(icon);
+        BuildButtons(options);
+        _escapeResult = escapeResult;
+
+        SourceInitialized += (_, _) => WindowThemeManager.ApplyTitleBarTheme(this, App.IsDarkThemeEnabled());
+        App.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => App.ThemeChanged -= OnThemeChanged;
+
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseWithResult(_escapeResult);
                 e.Handled = true;
             }
         };
@@ -111,41 +135,65 @@ public partial class ThemedMessageBoxWindow : Window
 
         foreach (var descriptor in descriptors)
         {
-            var buttonControl = new Button
-            {
-                Content = descriptor.Label,
-                MinWidth = 90,
-                Height = 34,
-                Margin = new Thickness(0, 0, 8, 0),
-                IsDefault = descriptor.IsDefault,
-                IsCancel = descriptor.IsCancel,
-                Cursor = Cursors.Hand,
-                FontWeight = FontWeights.SemiBold
-            };
-
-            if (descriptor.Result is MessageBoxResult.OK or MessageBoxResult.Yes)
-            {
-                buttonControl.SetResourceReference(Control.BackgroundProperty, "TabHeaderSelectedBackgroundBrush");
-            }
-            else
-            {
-                buttonControl.SetResourceReference(Control.BackgroundProperty, "PanelBackgroundBrush");
-            }
-
-            buttonControl.SetResourceReference(Control.ForegroundProperty, "PrimaryTextBrush");
-            buttonControl.SetResourceReference(Control.BorderBrushProperty, "PanelBorderBrush");
-
-            buttonControl.Click += (_, _) => CloseWithResult(descriptor.Result);
-            ButtonsPanel.Children.Add(buttonControl);
+            AddButton(descriptor);
         }
 
-        if (ButtonsPanel.Children.Count > 0)
+        if (ButtonsPanel.Children.Count > 0 && ButtonsPanel.Children[^1] is FrameworkElement element)
         {
-            if (ButtonsPanel.Children[^1] is FrameworkElement element)
-            {
-                element.Margin = new Thickness(0);
-            }
+            element.Margin = new Thickness(0);
         }
+    }
+
+    private void BuildButtons(IReadOnlyList<AppMessageBox.ButtonOption> options)
+    {
+        ButtonsPanel.Children.Clear();
+
+        if (options.Count == 0)
+        {
+            AddButton(CreateButtonDescriptor("OK", MessageBoxResult.OK, isDefault: true, isCancel: true));
+            return;
+        }
+
+        foreach (var option in options)
+        {
+            var label = string.IsNullOrWhiteSpace(option.Label) ? option.Result.ToString() : option.Label;
+            AddButton(CreateButtonDescriptor(label, option.Result, option.IsDefault, option.IsCancel));
+        }
+
+        if (ButtonsPanel.Children.Count > 0 && ButtonsPanel.Children[^1] is FrameworkElement element)
+        {
+            element.Margin = new Thickness(0);
+        }
+    }
+
+    private void AddButton(ButtonDescriptor descriptor)
+    {
+        var buttonControl = new Button
+        {
+            Content = descriptor.Label,
+            MinWidth = 90,
+            Height = 34,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsDefault = descriptor.IsDefault,
+            IsCancel = descriptor.IsCancel,
+            Cursor = Cursors.Hand,
+            FontWeight = FontWeights.SemiBold
+        };
+
+        if (descriptor.Result is MessageBoxResult.OK or MessageBoxResult.Yes)
+        {
+            buttonControl.SetResourceReference(Control.BackgroundProperty, "TabHeaderSelectedBackgroundBrush");
+        }
+        else
+        {
+            buttonControl.SetResourceReference(Control.BackgroundProperty, "PanelBackgroundBrush");
+        }
+
+        buttonControl.SetResourceReference(Control.ForegroundProperty, "PrimaryTextBrush");
+        buttonControl.SetResourceReference(Control.BorderBrushProperty, "PanelBorderBrush");
+
+        buttonControl.Click += (_, _) => CloseWithResult(descriptor.Result);
+        ButtonsPanel.Children.Add(buttonControl);
     }
 
     private void CloseWithResult(MessageBoxResult result)
@@ -153,6 +201,18 @@ public partial class ThemedMessageBoxWindow : Window
         Result = result;
         DialogResult = result is MessageBoxResult.OK or MessageBoxResult.Yes;
         Close();
+    }
+
+    private static MessageBoxResult GetFallbackResult(MessageBoxButton button)
+    {
+        return button switch
+        {
+            MessageBoxButton.OK => MessageBoxResult.OK,
+            MessageBoxButton.OKCancel => MessageBoxResult.Cancel,
+            MessageBoxButton.YesNo => MessageBoxResult.No,
+            MessageBoxButton.YesNoCancel => MessageBoxResult.Cancel,
+            _ => MessageBoxResult.None
+        };
     }
 
     private static ButtonDescriptor CreateButtonDescriptor(string label, MessageBoxResult result, bool isDefault, bool isCancel = false)

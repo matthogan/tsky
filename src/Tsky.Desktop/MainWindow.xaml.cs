@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
@@ -48,6 +49,7 @@ public partial class MainWindow : Window
     private const double SelectedTaskBorderThickness = 3;
     private const string TaskEditorTitle = "Task Editor";
     private const string TaskUnavailableMessage = "The selected task is no longer available.";
+    private const string ListenerDetailsExportTitle = "Export Listener Details";
     private const int MaxRunHistoryEntries = 300;
     private const int OutputFlushIntervalMs = 50;
     private const int MaxOutputLinesPerFlush = 120;
@@ -174,6 +176,7 @@ public partial class MainWindow : Window
     private static readonly Brush RibbonHistoryActiveBrush = new SolidColorBrush(Color.FromRgb(0x27, 0xF6, 0xC0));
     private static readonly string[] RunningIndicatorFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
     private static readonly string[] SidebarRunningFrames = ["◐", "◓", "◑", "◒"];
+    private static readonly JsonSerializerOptions ListenerDetailsJsonOptions = new() { WriteIndented = true };
     private const double GraphDragThreshold = 6;
     private const double GraphAutoPanDurationMs = 220;
     private const double GraphAutoPanDeadZonePx = 2;
@@ -2375,6 +2378,7 @@ public partial class MainWindow : Window
     {
         if (RibbonGatewayListenerToggleButton is null || RibbonGatewayListenerGlyphText is null || RibbonGatewayListenerLabel is null)
         {
+            UpdateListenerDetailsPanel();
             return;
         }
 
@@ -2387,6 +2391,7 @@ public partial class MainWindow : Window
             RibbonGatewayListenerToggleButton.Background = ResolveThemeBrush("ListenerPendingBackgroundBrush", ThemeFallbackPalette.ListenerPendingBackground);
             RibbonGatewayListenerToggleButton.BorderBrush = ResolveThemeBrush("ListenerPendingBorderBrush", ThemeFallbackPalette.ListenerPendingBorder);
             RibbonGatewayListenerToggleButton.ToolTip = "Listener operation in progress";
+            UpdateListenerDetailsPanel();
             return;
         }
 
@@ -2396,6 +2401,7 @@ public partial class MainWindow : Window
             RibbonGatewayListenerToggleButton.Background = ResolveThemeBrush("ListenerOnBackgroundBrush", ThemeFallbackPalette.ListenerOnBackground);
             RibbonGatewayListenerToggleButton.BorderBrush = ResolveThemeBrush("ListenerOnBorderBrush", ThemeFallbackPalette.ListenerOnBorder);
             RibbonGatewayListenerToggleButton.ToolTip = "Stop local agent listener";
+            UpdateListenerDetailsPanel();
             return;
         }
 
@@ -2403,6 +2409,7 @@ public partial class MainWindow : Window
         RibbonGatewayListenerToggleButton.Background = ResolveThemeBrush("ListenerOffBackgroundBrush", ThemeFallbackPalette.ListenerOffBackground);
         RibbonGatewayListenerToggleButton.BorderBrush = ResolveThemeBrush("ListenerOffBorderBrush", ThemeFallbackPalette.ListenerOffBorder);
         RibbonGatewayListenerToggleButton.ToolTip = "Start local agent listener";
+        UpdateListenerDetailsPanel();
     }
 
     private bool HasConnectedAgents()
@@ -5246,8 +5253,10 @@ public partial class MainWindow : Window
         AgentsDispatchPaneTabItem.Visibility = inAgentView || inSchedulerView || inTemplateView ? Visibility.Collapsed : Visibility.Visible;
         AgentRuntimePaneTabItem.Visibility = inAgentView ? Visibility.Visible : Visibility.Collapsed;
         GatewaySettingsPaneTabItem.Visibility = inAgentView ? Visibility.Visible : Visibility.Collapsed;
+        ListenerDetailsPaneTabItem.Visibility = inAgentView ? Visibility.Visible : Visibility.Collapsed;
 
         UpdateGatewaySettingsPanel();
+        UpdateListenerDetailsPanel();
 
         if (inSchedulerView)
         {
@@ -5274,7 +5283,8 @@ public partial class MainWindow : Window
         if (inAgentView)
         {
             if (!ReferenceEquals(BottomPaneTabControl.SelectedItem, AgentRuntimePaneTabItem)
-                && !ReferenceEquals(BottomPaneTabControl.SelectedItem, GatewaySettingsPaneTabItem))
+                && !ReferenceEquals(BottomPaneTabControl.SelectedItem, GatewaySettingsPaneTabItem)
+                && !ReferenceEquals(BottomPaneTabControl.SelectedItem, ListenerDetailsPaneTabItem))
             {
                 BottomPaneTabControl.SelectedItem = AgentRuntimePaneTabItem;
             }
@@ -5282,7 +5292,8 @@ public partial class MainWindow : Window
         }
 
         if (ReferenceEquals(BottomPaneTabControl.SelectedItem, AgentRuntimePaneTabItem)
-            || ReferenceEquals(BottomPaneTabControl.SelectedItem, GatewaySettingsPaneTabItem))
+            || ReferenceEquals(BottomPaneTabControl.SelectedItem, GatewaySettingsPaneTabItem)
+            || ReferenceEquals(BottomPaneTabControl.SelectedItem, ListenerDetailsPaneTabItem))
         {
             BottomPaneTabControl.SelectedItem = OutputPaneTabItem;
         }
@@ -5331,6 +5342,7 @@ public partial class MainWindow : Window
     {
         if (GatewaySettingsSummaryText is null)
         {
+            UpdateListenerDetailsPanel();
             return;
         }
 
@@ -5356,11 +5368,188 @@ public partial class MainWindow : Window
                 : "HTTP loopback fallback: disabled";
             GatewaySettingsStatusText.Text = certState + "\n" + fallback;
             UpdateGatewaySettingsApplyButtonState();
+            UpdateListenerDetailsPanel();
             return;
         }
 
         GatewaySettingsStatusText.Text = "Traffic is not TLS-encrypted. Enable TLS listener and configure a PFX certificate for encrypted transport.";
         UpdateGatewaySettingsApplyButtonState();
+        UpdateListenerDetailsPanel();
+    }
+
+    private void UpdateListenerDetailsPanel()
+    {
+        if (ListenerDetailsStatusText is null)
+        {
+            return;
+        }
+
+        var host = string.IsNullOrWhiteSpace(_agentGatewaySettings.BindHost) ? "localhost" : _agentGatewaySettings.BindHost.Trim();
+        var port = _agentGatewaySettings.Port <= 0 ? AgentGatewayHost.DefaultPort : _agentGatewaySettings.Port;
+        var scheme = _agentGatewaySettings.EnableTlsListener ? "https" : "http";
+        var endpoint = $"{scheme}://{host}:{port}";
+        var controllerId = _agentRegistryService.GetControllerId();
+
+        var certSummary = _agentGatewaySettings.EnableTlsListener
+            ? string.IsNullOrWhiteSpace(_agentGatewaySettings.CertificatePath)
+                ? "TLS enabled, certificate path not configured."
+                : $"TLS enabled, certificate: {_agentGatewaySettings.CertificatePath}"
+            : "TLS disabled (cleartext listener).";
+
+        ListenerDetailsStatusText.Text = _isGatewayToggleInProgress
+            ? "Listener operation in progress"
+            : _agentGatewayHost.IsRunning
+                ? "Running"
+                : "Stopped";
+        ListenerDetailsEndpointTextBox.Text = endpoint;
+        ListenerDetailsControllerIdTextBox.Text = controllerId;
+        ListenerDetailsTlsText.Text = certSummary;
+        ListenerDetailsHintText.Text = _agentGatewaySettings.EnableTlsListener && _agentGatewaySettings.IsDevLoopbackFallbackEnabled
+            ? "Localhost HTTP fallback is enabled for development."
+            : "Generate agent-specific enrolment tokens from Add/Edit Agent when onboarding a new agent.";
+        ListenerDetailsCommandTemplateTextBox.Text = BuildListenerCommandTemplate(endpoint, controllerId);
+        ListenerDetailsSnapshotText.Text = BuildListenerSnapshotText(endpoint, controllerId, certSummary);
+    }
+
+    private string BuildListenerCommandTemplate(string endpoint, string controllerId)
+    {
+        return "tsky-agent enrol "
+               + $"--controller \"{endpoint}\" "
+               + "--pending-agent \"<pending-agent-id>\" "
+               + "--token \"<enrolment-token>\" "
+               + $"--controller-id \"{controllerId}\"";
+    }
+
+    private string BuildListenerSnapshotText(string endpoint, string controllerId, string certSummary)
+    {
+        var host = string.IsNullOrWhiteSpace(_agentGatewaySettings.BindHost) ? "localhost" : _agentGatewaySettings.BindHost.Trim();
+        var port = _agentGatewaySettings.Port <= 0 ? AgentGatewayHost.DefaultPort : _agentGatewaySettings.Port;
+        var lines = new StringBuilder();
+        lines.Append("status: ");
+        lines.Append(_agentGatewayHost.IsRunning ? "running" : "stopped");
+        lines.AppendLine();
+        lines.Append("controllerEndpoint: ");
+        lines.Append(endpoint);
+        lines.AppendLine();
+        lines.Append("controllerId: ");
+        lines.Append(controllerId);
+        lines.AppendLine();
+        lines.Append("host: ");
+        lines.Append(host);
+        lines.AppendLine();
+        lines.Append("port: ");
+        lines.Append(port.ToString(CultureInfo.InvariantCulture));
+        lines.AppendLine();
+        lines.Append("tlsEnabled: ");
+        lines.Append(_agentGatewaySettings.EnableTlsListener.ToString().ToLowerInvariant());
+        lines.AppendLine();
+        lines.Append("certificatePath: ");
+        lines.Append(_agentGatewaySettings.CertificatePath ?? "(not configured)");
+        lines.AppendLine();
+        lines.Append("summary: ");
+        lines.Append(certSummary);
+        return lines.ToString().TrimEnd();
+    }
+
+    private object BuildListenerSnapshotPayload(string endpoint, string controllerId, string certSummary)
+    {
+        var host = string.IsNullOrWhiteSpace(_agentGatewaySettings.BindHost) ? "localhost" : _agentGatewaySettings.BindHost.Trim();
+        var port = _agentGatewaySettings.Port <= 0 ? AgentGatewayHost.DefaultPort : _agentGatewaySettings.Port;
+
+        return new
+        {
+            listener = new
+            {
+                status = _isGatewayToggleInProgress
+                    ? "pending"
+                    : _agentGatewayHost.IsRunning
+                        ? "running"
+                        : "stopped",
+                controllerEndpoint = endpoint,
+                controllerId,
+                host,
+                port,
+                tlsEnabled = _agentGatewaySettings.EnableTlsListener,
+                certificatePath = _agentGatewaySettings.CertificatePath,
+                certSummary,
+                commandTemplate = BuildListenerCommandTemplate(endpoint, controllerId),
+                generatedAtUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+            }
+        };
+    }
+
+    private void CopyListenerEndpointButton_Click(object sender, RoutedEventArgs e)
+    {
+        var endpoint = ListenerDetailsEndpointTextBox.Text?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(endpoint))
+        {
+            AppMessageBox.Show(this, "No listener endpoint is available to copy.", "Listener Details", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(endpoint);
+        }
+        catch (Exception ex)
+        {
+            DebugTraceLog.Write(ex, "[AgentGateway] Failed to copy listener endpoint");
+            AppMessageBox.Show(this, $"Failed to copy listener endpoint.\n\n{ex.Message}", "Listener Details", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void CopyListenerSnapshotButton_Click(object sender, RoutedEventArgs e)
+    {
+        var snapshot = ListenerDetailsSnapshotText.Text?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(snapshot))
+        {
+            AppMessageBox.Show(this, "No listener snapshot is available to copy.", "Listener Details", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(snapshot);
+        }
+        catch (Exception ex)
+        {
+            DebugTraceLog.Write(ex, "[AgentGateway] Failed to copy listener snapshot");
+            AppMessageBox.Show(this, $"Failed to copy listener snapshot.\n\n{ex.Message}", "Listener Details", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ExportListenerSnapshotButton_Click(object sender, RoutedEventArgs e)
+    {
+        var endpoint = ListenerDetailsEndpointTextBox.Text?.Trim() ?? string.Empty;
+        var controllerId = ListenerDetailsControllerIdTextBox.Text?.Trim() ?? string.Empty;
+        var certSummary = ListenerDetailsTlsText.Text?.Trim() ?? string.Empty;
+
+        var dialog = new SaveFileDialog
+        {
+            Title = ListenerDetailsExportTitle,
+            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+            FileName = "listener-details.json",
+            AddExtension = true,
+            DefaultExt = ".json",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var payload = BuildListenerSnapshotPayload(endpoint, controllerId, certSummary);
+            var json = JsonSerializer.Serialize(payload, ListenerDetailsJsonOptions);
+            File.WriteAllText(dialog.FileName, json, Encoding.UTF8);
+        }
+        catch (Exception ex)
+        {
+            DebugTraceLog.Write(ex, "[AgentGateway] Failed to export listener details");
+            AppMessageBox.Show(this, $"Failed to export listener details.\n\n{ex.Message}", ListenerDetailsExportTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void UpdateGatewaySettingsApplyButtonState()
@@ -5918,6 +6107,10 @@ public partial class MainWindow : Window
             else if (ReferenceEquals(BottomPaneTabControl.SelectedItem, HistoryPaneTabItem))
             {
                 RefreshHistoryView();
+            }
+            else if (ReferenceEquals(BottomPaneTabControl.SelectedItem, ListenerDetailsPaneTabItem))
+            {
+                UpdateListenerDetailsPanel();
             }
         }
         finally

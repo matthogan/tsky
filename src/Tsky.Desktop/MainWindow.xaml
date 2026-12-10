@@ -1690,6 +1690,162 @@
                             </Border>
                         </Grid>
                     </TabItem>
+                    <TabItem x:Name="ListenerDetailsPaneTabItem" Header="Listener Details" Visibility="Collapsed">
+                        <Grid Background="{DynamicResource AppBackgroundBrush}" Margin="8,8,8,8">
+                            <Border Padding="10"
+                                    CornerRadius="0"
+                                    Background="{DynamicResource PanelBackgroundBrush}"
+                                    BorderBrush="{DynamicResource PanelBorderBrush}"
+                                    BorderThickness="0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.ColumnSpan="2"
+                                               Text="Listener Details"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,8" />
+
+                                    <TextBlock Grid.Row="1"
+                                               Grid.Column="0"
+                                               Text="Status"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,8,8" />
+                                    <TextBlock x:Name="ListenerDetailsStatusText"
+                                               Grid.Row="1"
+                                               Grid.Column="1"
+                                               Text="-"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,0,8" />
+
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="0"
+                                               Text="Controller endpoint"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,8,8" />
+                                    <TextBox x:Name="ListenerDetailsEndpointTextBox"
+                                             Grid.Row="2"
+                                             Grid.Column="1"
+                                             Height="30"
+                                             IsReadOnly="True"
+                                             Margin="0,0,0,8"
+                                             Background="{DynamicResource PanelBackgroundBrush}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" />
+
+                                    <TextBlock Grid.Row="3"
+                                               Grid.Column="0"
+                                               Text="Controller ID"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,8,8" />
+                                    <TextBox x:Name="ListenerDetailsControllerIdTextBox"
+                                             Grid.Row="3"
+                                             Grid.Column="1"
+                                             Height="30"
+                                             IsReadOnly="True"
+                                             Margin="0,0,0,8"
+                                             Background="{DynamicResource PanelBackgroundBrush}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" />
+
+                                    <TextBlock Grid.Row="4"
+                                               Grid.Column="0"
+                                               Text="TLS / certificate"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,8,8" />
+                                    <TextBlock x:Name="ListenerDetailsTlsText"
+                                               Grid.Row="4"
+                                               Grid.Column="1"
+                                               Text="-"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,0,8" />
+
+                                    <TextBlock Grid.Row="5"
+                                               Grid.Column="0"
+                                               Text="Agent command template"
+                                               VerticalAlignment="Top"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,0,8,8" />
+                                    <TextBox x:Name="ListenerDetailsCommandTemplateTextBox"
+                                             Grid.Row="5"
+                                             Grid.Column="1"
+                                             MinHeight="64"
+                                             IsReadOnly="True"
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Margin="0,0,0,8"
+                                             FontFamily="{DynamicResource AppMonoFontFamily}"
+                                             Background="{DynamicResource PanelBackgroundBrush}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" />
+
+                                    <TextBlock x:Name="ListenerDetailsHintText"
+                                               Grid.Row="6"
+                                               Grid.ColumnSpan="2"
+                                               Text=""
+                                               FontSize="11"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,10" />
+
+                                    <TextBlock x:Name="ListenerDetailsSnapshotText"
+                                               Grid.Row="7"
+                                               Grid.ColumnSpan="2"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,10" />
+
+                                    <StackPanel Grid.Row="8"
+                                                Grid.ColumnSpan="2"
+                                                Orientation="Horizontal"
+                                                HorizontalAlignment="Right">
+                                        <Button Content="Copy Endpoint"
+                                                Style="{StaticResource HistoryActionButtonStyle}"
+                                                Margin="0,0,8,0"
+                                                Click="CopyListenerEndpointButton_Click" />
+                                        <Button Content="Copy Snapshot"
+                                                Style="{StaticResource HistoryActionButtonStyle}"
+                                                Margin="0,0,8,0"
+                                                Click="CopyListenerSnapshotButton_Click" />
+                                        <Button Content="Export JSON..."
+                                                Style="{StaticResource HistoryActionButtonStyle}"
+                                                Click="ExportListenerSnapshotButton_Click" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
                     <TabItem x:Name="InputPortsPaneTabItem" Header="Input Ports">
                         <Grid Background="{DynamicResource AppBackgroundBrush}" Margin="8,8,8,8">
                             <Border Padding="10"

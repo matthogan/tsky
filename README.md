@@ -167,6 +167,7 @@ Example:
 - A selected task can be run on a specific online agent.
 - Non-runnable agents are visibly non-playable based on state.
 - Remote execution lifecycle markers and stream output are written to Task Output.
+- In Agents view, bottom-pane tabs now include `Agent Runtime`, `Gateway Settings`, and `Listener Details` for copying/exporting listener endpoint and controller metadata.
 
 ## Task Templates
 
